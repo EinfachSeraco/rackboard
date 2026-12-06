@@ -9,6 +9,8 @@ import os
 
 import requests
 
+from i18n import t
+
 TTL = 600
 
 USER = os.getenv("GITHUB_USER", "")
@@ -63,5 +65,5 @@ def fetch():
 def summarize(data):
     repos = data["repos"]
     if not repos:
-        return {"state": "warn", "text": "Keine Repos"}
-    return {"state": "ok", "text": f"Zuletzt: {repos[0]['name']}"}
+        return {"state": "warn", "text": t("github.none")}
+    return {"state": "ok", "text": t("github.latest", name=repos[0]["name"])}

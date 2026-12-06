@@ -12,6 +12,8 @@ import time
 import requests
 import urllib3
 
+from i18n import num, t
+
 from . import env_bool
 
 TTL = 15
@@ -36,7 +38,7 @@ def _login():
     response.raise_for_status()
     session = response.json().get("session", {})
     if not session.get("valid"):
-        raise RuntimeError("Pi-hole hat das Passwort abgelehnt")
+        raise RuntimeError(t("err.pihole_password"))
     _session["sid"] = session.get("sid")
     _session["valid_until"] = time.time() + max(int(session.get("validity", 300)) - 30, 30)
 
@@ -88,5 +90,5 @@ def fetch():
 
 def summarize(data):
     if data["blocking"] == "disabled":
-        return {"state": "warn", "text": "Blocken ist AUS"}
-    return {"state": "ok", "text": f"{data['total']:,} Anfragen".replace(",", ".") + f" · {data['percent']:.1f} % geblockt".replace(".", ",")}
+        return {"state": "warn", "text": t("pihole.off")}
+    return {"state": "ok", "text": t("pihole.summary", total=num(data["total"]), pct=num(data["percent"], 1))}

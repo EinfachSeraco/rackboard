@@ -14,6 +14,7 @@ import time
 import requests
 from flask import Flask, jsonify, send_from_directory
 
+from i18n import LANG, t
 from sources import github, homeassistant, network, pihole, proxmox, truenas
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -32,13 +33,13 @@ SOURCES = {
 }
 
 TITLES = {
-    "overview": "Übersicht",
+    "overview": t("page.overview"),
     "proxmox": "Proxmox",
     "truenas": "TrueNAS",
     "pihole": "Pi-hole",
     "homeassistant": "Home Assistant",
     "github": "GitHub",
-    "network": "Netzwerk",
+    "network": t("page.network"),
     "trainstation": "TrainStation",
 }
 
@@ -76,12 +77,12 @@ def _friendly_error(exc):
     if isinstance(exc, requests.HTTPError) and exc.response is not None:
         code = exc.response.status_code
         if code in (401, 403):
-            return f"Zugang abgelehnt (HTTP {code}) – Token oder Rechte prüfen"
-        return f"Dienst antwortet mit HTTP {code}"
+            return t("err.denied", code=code)
+        return t("err.http", code=code)
     if isinstance(exc, requests.Timeout):
-        return "Zeitüberschreitung – Dienst antwortet nicht"
+        return t("err.timeout")
     if isinstance(exc, requests.ConnectionError):
-        return "Nicht erreichbar – Adresse und Port prüfen"
+        return t("err.unreachable")
     text = str(exc).splitlines()[0] if str(exc) else exc.__class__.__name__
     return text[:160]
 
@@ -102,7 +103,7 @@ def get_source(name):
         except Exception as exc:  # Anzeige soll weiterlaufen, auch wenn eine Quelle hängt
             log.warning("Quelle %s fehlgeschlagen: %s", name, exc)
             message = _friendly_error(exc)
-            entry = {"ok": False, "error": message, "summary": {"state": "error", "text": "Keine Verbindung"}}
+            entry = {"ok": False, "error": message, "summary": {"state": "error", "text": t("err.no_connection")}}
         entry["fetched"] = time.time()
         _cache[name] = entry
         return entry
@@ -132,6 +133,7 @@ def api_config():
     return jsonify(
         {
             "title": os.getenv("BOARD_TITLE", "RackBoard"),
+            "lang": LANG,
             "pages": [{"id": p, "title": TITLES[p], "code": f"RB{i + 1:02d}"} for i, p in enumerate(pages)],
             "start": start,
             "idle_seconds": _env_int("IDLE_SECONDS", 90),
@@ -145,7 +147,7 @@ def api_config():
 @app.get("/api/source/<name>")
 def api_source(name):
     if name not in SOURCES or not SOURCES[name].configured():
-        return jsonify({"ok": False, "error": "Quelle nicht eingerichtet"}), 404
+        return jsonify({"ok": False, "error": t("err.not_configured")}), 404
     return jsonify(get_source(name))
 
 

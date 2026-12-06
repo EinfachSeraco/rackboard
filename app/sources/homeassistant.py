@@ -5,6 +5,8 @@ import os
 import requests
 import urllib3
 
+from i18n import t
+
 from . import env_bool, env_list
 
 TTL = 10
@@ -29,7 +31,7 @@ def fetch():
     for entity_id in ENTITIES:
         response = session.get(f"{URL}/api/states/{entity_id}", verify=VERIFY, timeout=5)
         if response.status_code == 404:
-            items.append({"entity_id": entity_id, "name": entity_id, "state": "nicht gefunden", "unit": "", "domain": entity_id.split(".")[0]})
+            items.append({"entity_id": entity_id, "name": entity_id, "state": "not_found", "unit": "", "domain": entity_id.split(".")[0]})
             continue
         response.raise_for_status()
         state = response.json()
@@ -49,7 +51,7 @@ def fetch():
 
 def summarize(data):
     items = data["entities"]
-    missing = [i for i in items if i["state"] in ("unavailable", "nicht gefunden")]
+    missing = [i for i in items if i["state"] in ("unavailable", "not_found")]
     if missing:
-        return {"state": "warn", "text": f"{len(missing)} nicht erreichbar"}
-    return {"state": "ok", "text": f"{len(items)} Werte"}
+        return {"state": "warn", "text": t("ha.unavailable", count=len(missing))}
+    return {"state": "ok", "text": t("ha.values", count=len(items))}

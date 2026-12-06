@@ -18,6 +18,8 @@ Designed for the 1280 × 400 GeeekPi display in the DeskPi RackMate. The interfa
 - **Idle:** after `IDLE_SECONDS` without a touch, the display returns to the start page.
 - **On a PC:** use the arrow keys or drag with the mouse.
 
+The display language is set with `LANGUAGE=de` or `LANGUAGE=en` in `.env`.
+
 Everything is view-only: RackBoard never switches anything. Credentials stay inside the container, and the browser only receives the finished display data.
 
 ### Installation
@@ -78,6 +80,7 @@ The script starts Chromium in kiosk mode and disables two things: pinch-to-zoom 
 
 ```
 app/server.py          Flask: page list, cache, API for the interface
+app/i18n.py            server texts in German and English
 app/sources/*.py       one file per data source (fetch + summarize)
 app/static/            interface (HTML, CSS, JavaScript, no external dependencies)
 kiosk/start-kiosk.sh   Chromium kiosk for the Pi
@@ -87,7 +90,7 @@ To add a new page:
 
 1. Create a file in `app/sources/` with `TTL`, `configured()`, `fetch()` and `summarize()`.
 2. Register the source in `server.py` under `SOURCES` and `TITLES`.
-3. Define how the page looks in `app.js` under `renderers`.
+3. Define how the page looks in `app.js` under `renderers`, and add its texts to `I18N` (and to `i18n.py`).
 
 ---
 
@@ -104,6 +107,8 @@ Gestaltet für das GeeekPi-Display mit 1280 × 400 im DeskPi RackMate. Die Oberf
 - **Kachel antippen** in der Übersicht öffnet die passende Seite.
 - **Leerlauf:** Nach `IDLE_SECONDS` ohne Berührung springt die Anzeige zur Startseite zurück.
 - **Am PC:** Pfeiltasten oder mit der Maus ziehen.
+
+Die Sprache der Anzeige stellst du in der `.env` mit `LANGUAGE=de` oder `LANGUAGE=en` ein.
 
 Alles ist nur zum Ansehen, RackBoard schaltet nichts. Die Zugangsdaten bleiben im Container, der Browser bekommt nur die fertigen Anzeigedaten.
 
@@ -165,6 +170,7 @@ Das Skript startet Chromium im Vollbild und schaltet dabei zwei Dinge ab: das Zo
 
 ```
 app/server.py          Flask: Seitenliste, Cache, API für die Oberfläche
+app/i18n.py            Texte des Servers auf Deutsch und Englisch
 app/sources/*.py       eine Datei je Datenquelle (fetch + summarize)
 app/static/            Oberfläche (HTML, CSS, JavaScript, ohne externe Abhängigkeiten)
 kiosk/start-kiosk.sh   Chromium-Kiosk für den Pi
@@ -174,7 +180,7 @@ Eine neue Seite fügst du so hinzu:
 
 1. Neue Datei in `app/sources/` mit `TTL`, `configured()`, `fetch()` und `summarize()` anlegen.
 2. Die Quelle in `server.py` unter `SOURCES` und `TITLES` eintragen.
-3. In `app.js` unter `renderers` festlegen, wie die Seite aussieht.
+3. In `app.js` unter `renderers` festlegen, wie die Seite aussieht, und die Texte in `I18N` (und in `i18n.py`) ergänzen.
 
 ---
 

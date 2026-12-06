@@ -11,10 +11,52 @@
   let refreshTimer = null;
   const pageEls = [];
 
-  // ---------- Hilfen ----------
+  // ---------- Sprache / Language ----------
+  const I18N = {
+    de: {
+      noConnection: "Keine Verbindung", unknownError: "Unbekannter Fehler", retrying: "Es wird automatisch weiter versucht.",
+      serverDown: "RackBoard-Server nicht erreichbar", serverRetry: "RackBoard-Server nicht erreichbar – neuer Versuch in 10 s",
+      noSources: "Noch keine Quellen eingerichtet – siehe .env",
+      stateOk: "In Betrieb", stateWarn: "Achtung", stateError: "Störung",
+      runsFor: "läuft {t}", cores: "CPU · {n} Kerne", ram: "RAM", sysDisk: "System-Disk",
+      guests: "VMs &amp; Container", running: "{a} / {b} laufen", noGuests: "Keine Gäste", stopped: "gestoppt",
+      scrub: "Scrub", check: "Prüfung", errors: "Fehler", noScrub: "Noch kein Scrub", usedOf: "{a} von {b} · frei {c}",
+      noAlerts: "Keine Warnungen", version: "Version", uptime: "Läuft", load: "Last", noPools: "Keine Pools gefunden", alerts: "Warnungen",
+      noData: "Keine Daten", status: "Status", blocking: "Blockt", paused: "Pausiert", queriesToday: "Anfragen heute",
+      clientsInfo: "{a} aktive Geräte · {b} Domains auf der Liste", blocked: "Geblockt", last24h: "Letzte 24 Stunden",
+      topBlocked: "Meist geblockt", noHistory: "Keine Verlaufsdaten", queries: "Anfragen", blockedSmall: "geblockt",
+      issues: "Issues", down: "weg", nextStop: "Nächste Station: {t}", terminus: "Endstation", trainArriving: "TrainStation fährt ein …",
+      updated: "Stand {t}", justNow: "gerade eben", minAgo: "vor {n} Min", hAgo: "vor {n} Std", yesterday: "gestern", daysAgo: "vor {n} Tagen",
+      upD: "{d} T {h} Std", upH: "{h} Std {m} Min", upM: "{m} Min",
+      states: { on: "An", off: "Aus", open: "Offen", closed: "Zu", home: "Zuhause", not_home: "Weg", unavailable: "Nicht erreichbar", unknown: "Unbekannt", not_found: "Nicht gefunden" },
+    },
+    en: {
+      noConnection: "No connection", unknownError: "Unknown error", retrying: "Retrying automatically.",
+      serverDown: "RackBoard server unreachable", serverRetry: "RackBoard server unreachable – retrying in 10 s",
+      noSources: "No sources configured yet – see .env",
+      stateOk: "Running", stateWarn: "Attention", stateError: "Fault",
+      runsFor: "up {t}", cores: "CPU · {n} cores", ram: "RAM", sysDisk: "System disk",
+      guests: "VMs &amp; containers", running: "{a} / {b} running", noGuests: "No guests", stopped: "stopped",
+      scrub: "Scrub", check: "Check", errors: "errors", noScrub: "No scrub yet", usedOf: "{a} of {b} · {c} free",
+      noAlerts: "No alerts", version: "Version", uptime: "Uptime", load: "Load", noPools: "No pools found", alerts: "Alerts",
+      noData: "No data", status: "Status", blocking: "Blocking", paused: "Paused", queriesToday: "Queries today",
+      clientsInfo: "{a} active clients · {b} domains on the list", blocked: "Blocked", last24h: "Last 24 hours",
+      topBlocked: "Top blocked", noHistory: "No history data", queries: "queries", blockedSmall: "blocked",
+      issues: "issues", down: "down", nextStop: "Next stop: {t}", terminus: "Last stop", trainArriving: "TrainStation arriving …",
+      updated: "Updated {t}", justNow: "just now", minAgo: "{n} min ago", hAgo: "{n} h ago", yesterday: "yesterday", daysAgo: "{n} days ago",
+      upD: "{d} d {h} h", upH: "{h} h {m} min", upM: "{m} min",
+      states: { on: "On", off: "Off", open: "Open", closed: "Closed", home: "Home", not_home: "Away", unavailable: "Unavailable", unknown: "Unknown", not_found: "Not found" },
+    },
+  };
+  let lang = (navigator.language || "de").toLowerCase().startsWith("en") ? "en" : "de";
+  const locale = () => (lang === "en" ? "en-GB" : "de-DE");
+  const L = (key, vals = {}) => String(I18N[lang][key] ?? I18N.de[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vals[k] ?? "");
+  const fmt = (v, d = 0) => new Intl.NumberFormat(locale(), { minimumFractionDigits: d, maximumFractionDigits: d }).format(Number(v) || 0);
+
+  // ---------- Hilfen / Helpers ----------
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const nf = new Intl.NumberFormat("de-DE");
-  const pct = (v, d = 0) => `${(v * 100).toFixed(d).replace(".", ",")} %`;
+  const nf = { format: (v) => fmt(v) };
+  const pct = (v, d = 0) => `${fmt(v * 100, d)} %`;
   const clamp01 = (v) => Math.max(0, Math.min(1, v || 0));
 
   function bytes(v) {
@@ -22,7 +64,7 @@
     const units = ["B", "KB", "MB", "GB", "TB", "PB"];
     let i = 0;
     while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
-    return `${n.toFixed(i < 2 ? 0 : 1).replace(".", ",")} ${units[i]}`;
+    return `${fmt(n, i < 2 ? 0 : 1)} ${units[i]}`;
   }
 
   function uptime(seconds) {
@@ -30,19 +72,19 @@
     const d = Math.floor(s / 86400);
     const h = Math.floor((s % 86400) / 3600);
     const m = Math.floor((s % 3600) / 60);
-    if (d > 0) return `${d} T ${h} Std`;
-    if (h > 0) return `${h} Std ${m} Min`;
-    return `${m} Min`;
+    if (d > 0) return L("upD", { d, h });
+    if (h > 0) return L("upH", { h, m });
+    return L("upM", { m });
   }
 
   function ago(iso) {
     if (!iso) return "";
     const diff = (Date.now() - new Date(iso).getTime()) / 1000;
-    if (diff < 90) return "gerade eben";
-    if (diff < 3600) return `vor ${Math.round(diff / 60)} Min`;
-    if (diff < 86400) return `vor ${Math.round(diff / 3600)} Std`;
+    if (diff < 90) return L("justNow");
+    if (diff < 3600) return L("minAgo", { n: Math.round(diff / 60) });
+    if (diff < 86400) return L("hAgo", { n: Math.round(diff / 3600) });
     const days = Math.round(diff / 86400);
-    return days === 1 ? "gestern" : `vor ${days} Tagen`;
+    return days === 1 ? L("yesterday") : L("daysAgo", { n: days });
   }
 
   const levelOf = (frac, warn = 0.8, err = 0.92) => (frac >= err ? "error" : frac >= warn ? "warn" : "");
@@ -56,18 +98,18 @@
   }
 
   function failBox(error) {
-    return `<div class="fail"><div class="big">Keine Verbindung</div><div>${esc(error || "Unbekannter Fehler")}</div><div class="small">Es wird automatisch weiter versucht.</div></div>`;
+    return `<div class="fail"><div class="big">${L("noConnection")}</div><div>${esc(error || L("unknownError"))}</div><div class="small">${L("retrying")}</div></div>`;
   }
 
   // ---------- Darstellung je Seite ----------
   const renderers = {
     overview(data) {
-      if (!data.tiles || !data.tiles.length) return `<div class="fail">Noch keine Quellen eingerichtet – siehe .env</div>`;
+      if (!data.tiles || !data.tiles.length) return `<div class="fail">${L("noSources")}</div>`;
       return `<div class="grid">${data.tiles
         .map(
           (t) => `<div class="card tap ${esc(t.state)}" data-goto="${esc(t.id)}">
             <div class="row"><h3>${esc(t.title)}</h3><span class="lamp ${esc(t.state)}"></span></div>
-            <div class="mid">${t.state === "ok" ? "In Betrieb" : t.state === "warn" ? "Achtung" : "Störung"}</div>
+            <div class="mid">${t.state === "ok" ? L("stateOk") : t.state === "warn" ? L("stateWarn") : L("stateError")}</div>
             <div class="small">${esc(t.text)}</div>
           </div>`
         )
@@ -80,10 +122,10 @@
           const mem = n.maxmem ? n.mem / n.maxmem : 0;
           const disk = n.maxdisk ? n.disk / n.maxdisk : 0;
           return `<div class="card ${n.status === "online" ? "ok" : "error"}">
-            <div class="row"><h3>${esc(n.name)}</h3><span class="small">läuft ${uptime(n.uptime)}</span></div>
-            <div class="row"><span class="label">CPU · ${n.maxcpu} Kerne</span><span>${pct(n.cpu)}</span></div>${bar(n.cpu)}
-            <div class="row"><span class="label">RAM</span><span>${bytes(n.mem)} / ${bytes(n.maxmem)}</span></div>${bar(mem)}
-            <div class="row"><span class="label">System-Disk</span><span>${pct(disk)}</span></div>${bar(disk)}
+            <div class="row"><h3>${esc(n.name)}</h3><span class="small">${L("runsFor", { t: uptime(n.uptime) })}</span></div>
+            <div class="row"><span class="label">${L("cores", { n: n.maxcpu })}</span><span>${pct(n.cpu)}</span></div>${bar(n.cpu)}
+            <div class="row"><span class="label">${L("ram")}</span><span>${bytes(n.mem)} / ${bytes(n.maxmem)}</span></div>${bar(mem)}
+            <div class="row"><span class="label">${L("sysDisk")}</span><span>${pct(disk)}</span></div>${bar(disk)}
             ${d.storage
               .filter((s) => s.node === n.name)
               .slice(0, 3)
@@ -99,13 +141,13 @@
             <span class="lamp ${g.status === "running" ? "ok" : ""}"></span>
             <span class="name">${esc(g.vmid)} · ${esc(g.name)}</span>
             <span class="kind">${g.kind}</span>
-            <span class="meta">${g.status === "running" ? `CPU ${pct(g.cpu)} · RAM ${bytes(g.mem)} · ${uptime(g.uptime)}` : "gestoppt"}</span>
+            <span class="meta">${g.status === "running" ? `CPU ${pct(g.cpu)} · RAM ${bytes(g.mem)} · ${uptime(g.uptime)}` : L("stopped")}</span>
           </div>`
         )
         .join("");
       return `<div class="split"><div class="grid">${nodes}</div>
-        <div class="card" style="gap:.4rem"><div class="row"><h3>VMs &amp; Container</h3><span class="pill">${running} / ${d.guests.length} laufen</span></div>
-        <div class="chips">${guests || '<div class="small">Keine Gäste</div>'}</div></div></div>`;
+        <div class="card" style="gap:.4rem"><div class="row"><h3>${L("guests")}</h3><span class="pill">${L("running", { a: running, b: d.guests.length })}</span></div>
+        <div class="chips">${guests || `<div class="small">${L("noGuests")}</div>`}</div></div></div>`;
     },
 
     truenas(d) {
@@ -113,29 +155,29 @@
         .map((p) => {
           const used = p.size ? p.allocated / p.size : 0;
           const ok = p.healthy && p.status === "ONLINE";
-          const scan = p.scan_end ? `${p.scan_function === "SCRUB" ? "Scrub" : "Prüfung"} ${ago(p.scan_end)} · ${p.scan_errors || 0} Fehler` : "Noch kein Scrub";
+          const scan = p.scan_end ? `${p.scan_function === "SCRUB" ? L("scrub") : L("check")} ${ago(p.scan_end)} · ${p.scan_errors || 0} ${L("errors")}` : L("noScrub");
           return `<div class="card ${ok ? "ok" : "error"}">
             <div class="row"><h3>${esc(p.name)}</h3><span class="pill ${ok ? "" : "error"}">${esc(p.status)}</span></div>
             <div class="big">${pct(used)}</div>
             ${bar(used, levelOf(used, 0.8, 0.9))}
-            <div class="small">${bytes(p.allocated)} von ${bytes(p.size)} · frei ${bytes(p.free)}</div>
+            <div class="small">${L("usedOf", { a: bytes(p.allocated), b: bytes(p.size), c: bytes(p.free) })}</div>
             <div class="small">${esc(scan)}</div>
           </div>`;
         })
         .join("");
       const alerts = d.alerts.length
         ? d.alerts.slice(0, 4).map((a) => `<div class="row"><span>${esc(a.text)}</span><span class="pill ${a.level === "INFO" ? "" : "warn"}">${esc(a.level)}</span></div>`).join("")
-        : `<div class="small">Keine Warnungen</div>`;
-      const load = (d.loadavg || []).map((v) => Number(v).toFixed(2).replace(".", ",")).join(" · ");
+        : `<div class="small">${L("noAlerts")}</div>`;
+      const load = (d.loadavg || []).map((v) => fmt(v, 2)).join(" · ");
       return `<div class="grid">
         <div class="card ok"><div class="row"><h3>${esc(d.hostname || "TrueNAS")}</h3></div>
-          <div class="small">Version ${esc(d.version || "?")}</div>
-          <div class="row"><span class="label">Läuft</span><span>${uptime(d.uptime)}</span></div>
-          <div class="row"><span class="label">Last</span><span>${esc(load || "–")}</span></div>
-          <div class="row"><span class="label">RAM</span><span>${bytes(d.physmem)}</span></div>
+          <div class="small">${L("version")} ${esc(d.version || "?")}</div>
+          <div class="row"><span class="label">${L("uptime")}</span><span>${uptime(d.uptime)}</span></div>
+          <div class="row"><span class="label">${L("load")}</span><span>${esc(load || "–")}</span></div>
+          <div class="row"><span class="label">${L("ram")}</span><span>${bytes(d.physmem)}</span></div>
         </div>
-        ${pools || '<div class="card"><div class="small">Keine Pools gefunden</div></div>'}
-        <div class="card ${d.alerts.length ? "warn" : "ok"}"><h3>Warnungen</h3><div class="list">${alerts}</div></div>
+        ${pools || `<div class="card"><div class="small">${L("noPools")}</div></div>`}
+        <div class="card ${d.alerts.length ? "warn" : "ok"}"><h3>${L("alerts")}</h3><div class="list">${alerts}</div></div>
       </div>`;
     },
 
@@ -144,15 +186,15 @@
       const spark = sparkline(d.history || []);
       const top = d.top_blocked.length
         ? d.top_blocked.map((t) => `<div class="row"><span>${esc(t.domain)}</span><span>${nf.format(t.count)}</span></div>`).join("")
-        : `<div class="small">Keine Daten</div>`;
+        : `<div class="small">${L("noData")}</div>`;
       return `<div class="grid">
-        <div class="card ${on ? "ok" : "warn"}"><div class="row"><h3>Status</h3><span class="pill ${on ? "" : "warn"}">${on ? "Blockt" : "Pausiert"}</span></div>
-          <div class="label">Anfragen heute</div><div class="big">${nf.format(d.total)}</div>
-          <div class="small">${nf.format(d.clients)} aktive Geräte · ${nf.format(d.gravity)} Domains auf der Liste</div></div>
-        <div class="card ok"><div class="label">Geblockt</div><div class="big">${nf.format(d.blocked)}</div>
-          <div class="mid">${String(Number(d.percent).toFixed(1)).replace(".", ",")} %</div>${bar(d.percent / 100, "")}</div>
-        <div class="card"><div class="label">Letzte 24 Stunden</div>${spark}</div>
-        <div class="card"><h3>Meist geblockt</h3><div class="list">${top}</div></div>
+        <div class="card ${on ? "ok" : "warn"}"><div class="row"><h3>${L("status")}</h3><span class="pill ${on ? "" : "warn"}">${on ? L("blocking") : L("paused")}</span></div>
+          <div class="label">${L("queriesToday")}</div><div class="big">${nf.format(d.total)}</div>
+          <div class="small">${L("clientsInfo", { a: nf.format(d.clients), b: nf.format(d.gravity) })}</div></div>
+        <div class="card ok"><div class="label">${L("blocked")}</div><div class="big">${nf.format(d.blocked)}</div>
+          <div class="mid">${fmt(d.percent, 1)} %</div>${bar(d.percent / 100, "")}</div>
+        <div class="card"><div class="label">${L("last24h")}</div>${spark}</div>
+        <div class="card"><h3>${L("topBlocked")}</h3><div class="list">${top}</div></div>
       </div>`;
     },
 
@@ -161,10 +203,10 @@
         .map((e) => {
           const isBinary = ["on", "off", "open", "closed", "home", "not_home"].includes(e.state);
           const active = ["on", "open", "home"].includes(e.state);
-          const bad = ["unavailable", "unknown", "nicht gefunden"].includes(e.state);
-          const label = { on: "An", off: "Aus", open: "Offen", closed: "Zu", home: "Zuhause", not_home: "Weg", unavailable: "Nicht erreichbar", unknown: "Unbekannt" }[e.state] ?? e.state;
+          const bad = ["unavailable", "unknown", "not_found"].includes(e.state);
+          const label = I18N[lang].states[e.state] ?? e.state;
           let value = label;
-          if (!isBinary && !bad && e.state !== "" && !isNaN(Number(e.state))) value = `${String(e.state).replace(".", ",")}${e.unit ? ` ${e.unit}` : ""}`;
+          if (!isBinary && !bad && e.state !== "" && !isNaN(Number(e.state))) value = `${fmt(e.state, String(e.state).includes(".") ? String(e.state).split(".")[1].length : 0)}${e.unit ? ` ${e.unit}` : ""}`;
           return `<div class="card ${bad ? "warn" : active ? "ok" : ""}">
             <div class="row"><h3>${esc(e.name)}</h3>${isBinary ? `<span class="lamp ${active ? "ok" : ""}"></span>` : ""}</div>
             <div class="big" style="font-size:1.6rem">${esc(value)}</div>
@@ -181,7 +223,7 @@
             <div class="row"><h3>${r.private ? "🔒 " : ""}${esc(r.name)}</h3><span class="small">${esc(r.language || "")}</span></div>
             <div style="font-size:.85rem;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(r.commit.message || "–")}</div>
             <div class="spacer"></div>
-            <div class="row small"><span>${ago(r.commit.date || r.pushed)}</span><span>${r.issues} Issues · ★ ${r.stars}</span></div>
+            <div class="row small"><span>${ago(r.commit.date || r.pushed)}</span><span>${r.issues} ${L("issues")} · ★ ${r.stars}</span></div>
           </div>`
         )
         .join("")}</div>`;
@@ -192,7 +234,7 @@
         .map(
           (c) => `<div class="card ${c.up ? (c.ms > 100 ? "warn" : "ok") : "error"}">
             <div class="row"><h3>${esc(c.label)}</h3><span class="lamp ${c.up ? (c.ms > 100 ? "warn" : "ok") : "error"}"></span></div>
-            <div class="big">${c.up ? `${String(c.ms.toFixed(0))} ms` : "weg"}</div>
+            <div class="big">${c.up ? `${fmt(c.ms)} ms` : L("down")}</div>
             <div class="small">${esc(c.host)}:${c.port}</div>
           </div>`
         )
@@ -201,7 +243,7 @@
   };
 
   function sparkline(history) {
-    if (!history.length) return `<div class="small">Keine Verlaufsdaten</div>`;
+    if (!history.length) return `<div class="small">${L("noHistory")}</div>`;
     const w = 300, h = 80;
     const max = Math.max(1, ...history.map((p) => p.total));
     const step = history.length > 1 ? w / (history.length - 1) : w;
@@ -209,7 +251,7 @@
     return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
       <polyline points="0,${h} ${line("total")} ${w},${h}" fill="rgba(128,194,65,.18)" stroke="#80c241" stroke-width="2" vector-effect="non-scaling-stroke"/>
       <polyline points="${line("blocked")}" fill="none" stroke="#ef5350" stroke-width="2" vector-effect="non-scaling-stroke"/>
-    </svg><div class="small"><span style="color:#80c241">■</span> Anfragen <span style="color:#ef5350">■</span> geblockt</div>`;
+    </svg><div class="small"><span style="color:#80c241">■</span> ${L("queries")} <span style="color:#ef5350">■</span> ${L("blockedSmall")}</div>`;
   }
 
   // ---------- Seiten aufbauen ----------
@@ -219,7 +261,7 @@
       el.className = "page" + (p.id === "trainstation" ? " train" : "");
       el.dataset.id = p.id;
       if (p.id === "trainstation") {
-        el.innerHTML = `<div class="train-frame"><div class="train-placeholder">TrainStation fährt ein …</div><div class="shield"></div></div>`;
+        el.innerHTML = `<div class="train-frame"><div class="train-placeholder">${L("trainArriving")}</div><div class="shield"></div></div>`;
       } else {
         el.innerHTML = `<header class="head">
             <div class="code">${esc(p.code)}<small>${esc(config.title)}</small></div>
@@ -241,7 +283,7 @@
 
   function nextHint(i) {
     const next = config.pages[i + 1];
-    return next ? `Nächste Station: ${esc(next.title)}` : "Endstation";
+    return next ? L("nextStop", { t: esc(next.title) }) : L("terminus");
   }
 
   // ---------- Navigation ----------
@@ -351,9 +393,9 @@
         const res = await getJSON(`/api/source/${page.id}`);
         body.innerHTML = res.ok ? renderers[page.id](res.data) : failBox(res.error);
       }
-      stamp.textContent = `Stand ${new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+      stamp.textContent = L("updated", { t: new Date().toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }) });
     } catch (err) {
-      body.innerHTML = failBox("RackBoard-Server nicht erreichbar");
+      body.innerHTML = failBox(L("serverDown"));
     }
   }
 
@@ -365,7 +407,7 @@
   }
 
   function tickClock() {
-    const t = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    const t = new Date().toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
     document.querySelectorAll(".clock").forEach((c) => (c.textContent = t));
   }
 
@@ -374,10 +416,12 @@
     try {
       config = await getJSON("/api/config");
     } catch (err) {
-      track.innerHTML = `<section class="page">${failBox("RackBoard-Server nicht erreichbar – neuer Versuch in 10 s")}</section>`;
+      track.innerHTML = `<section class="page">${failBox(L("serverRetry"))}</section>`;
       setTimeout(() => location.reload(), 10000);
       return;
     }
+    if (config.lang) lang = config.lang;
+    document.documentElement.lang = lang;
     document.title = config.title;
     buildPages();
     tickClock();

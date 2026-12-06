@@ -10,6 +10,8 @@ import os
 import ssl
 from datetime import datetime, timezone
 
+from i18n import num, t
+
 from . import env_bool
 
 TTL = 30
@@ -46,7 +48,7 @@ class _Client:
                 detail = (error.get("data") or {}).get("reason") or error.get("message")
                 raise RuntimeError(f"{method}: {detail}")
             return message.get("result")
-        raise RuntimeError(f"{method}: keine Antwort")
+        raise RuntimeError(f"{method}: {t('err.no_answer')}")
 
     def login(self):
         try:
@@ -56,7 +58,7 @@ class _Client:
             pass
         result = self.call("auth.login_ex", [{"mechanism": "API_KEY_PLAIN", "username": USERNAME, "api_key": API_KEY}])
         if not result or result.get("response_type") != "SUCCESS":
-            raise RuntimeError("Anmeldung mit API-Key abgelehnt")
+            raise RuntimeError(t("err.truenas_login"))
 
     def close(self):
         try:
@@ -126,7 +128,7 @@ def fetch():
 def summarize(data):
     pools = data["pools"]
     if any(not p["healthy"] or p["status"] != "ONLINE" for p in pools):
-        return {"state": "error", "text": "Pool nicht gesund"}
+        return {"state": "error", "text": t("truenas.unhealthy")}
     serious = [a for a in data["alerts"] if a["level"] in ("WARNING", "ERROR", "CRITICAL", "ALERT", "EMERGENCY")]
     full = any(p["size"] and p["allocated"] / p["size"] > 0.85 for p in pools)
     state = "warn" if serious or full else "ok"
@@ -134,8 +136,8 @@ def summarize(data):
     if pools:
         total = sum(p["size"] for p in pools)
         used = sum(p["allocated"] for p in pools)
-        usage = f" · {used / total * 100:.0f} % belegt" if total else ""
-    text = f"{len(pools)} Pool{'s' if len(pools) != 1 else ''}{usage}"
+        usage = t("truenas.used", pct=num(used / total * 100)) if total else ""
+    text = t("truenas.pools", count=len(pools)) + usage
     if serious:
-        text += f" · {len(serious)} Warnung{'en' if len(serious) != 1 else ''}"
+        text += t("truenas.warnings", count=len(serious))
     return {"state": state, "text": text}

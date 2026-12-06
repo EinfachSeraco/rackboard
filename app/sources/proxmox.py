@@ -8,6 +8,8 @@ import os
 import requests
 import urllib3
 
+from i18n import num, t
+
 from . import env_bool
 
 TTL = 10
@@ -86,9 +88,9 @@ def summarize(data):
     running = sum(1 for g in data["guests"] if g["status"] == "running")
     total = len(data["guests"])
     if not nodes or any(n["status"] != "online" for n in nodes):
-        return {"state": "error", "text": "Knoten offline"}
+        return {"state": "error", "text": t("proxmox.node_offline")}
     cpu = max(n["cpu"] for n in nodes)
     mem = max((n["mem"] / n["maxmem"]) if n["maxmem"] else 0 for n in nodes)
     full = any(s["maxdisk"] and s["disk"] / s["maxdisk"] > 0.9 for s in data["storage"])
     state = "warn" if cpu > 0.9 or mem > 0.9 or full else "ok"
-    return {"state": state, "text": f"{running}/{total} laufen · CPU {cpu * 100:.0f} %"}
+    return {"state": state, "text": t("proxmox.summary", running=running, total=total, cpu=num(cpu * 100))}

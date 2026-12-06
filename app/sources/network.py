@@ -9,6 +9,8 @@ import socket
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+from i18n import num, t
+
 from . import env_list
 
 TTL = 15
@@ -45,6 +47,6 @@ def fetch():
 def summarize(data):
     down = [c["label"] for c in data["checks"] if not c["up"]]
     if down:
-        return {"state": "error", "text": "Weg: " + ", ".join(down[:3])}
+        return {"state": "error", "text": t("network.down", names=", ".join(down[:3]))}
     slowest = max((c["ms"] for c in data["checks"]), default=0)
-    return {"state": "ok", "text": f"Alles erreichbar · max {slowest:.0f} ms"}
+    return {"state": "ok", "text": t("network.ok", ms=num(slowest))}
