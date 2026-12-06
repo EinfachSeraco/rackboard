@@ -1,0 +1,9 @@
+services:
+  rackboard:
+    build: .
+    image: rackboard:latest
+    container_name: rackboard
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    env_file: .env
